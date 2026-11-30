@@ -1,0 +1,51 @@
+"""Bar charts of effectiveness metrics and median latency per model.
+
+Usage:
+    python -m air.plots
+Reads results/metrics_test.json and results/latency_*_test.json, writes PNGs to plots/.
+"""
+
+import json
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+from air.config import METRICS, PLOTS_DIR, RESULTS_DIR
+
+
+def plot_metrics(split: str = "test"):
+    data = json.loads((RESULTS_DIR / f"metrics_{split}.json").read_text())
+    models = list(data)
+    x = np.arange(len(METRICS))
+    width = 0.8 / len(models)
+
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    for i, m in enumerate(models):
+        vals = [data[m][metric] for metric in METRICS]
+        ax.bar(x + i * width - 0.4 + width / 2, vals, width, label=m)
+    ax.set_xticks(x, METRICS)
+    ax.set_ylabel("score")
+    ax.set_ylim(0, 1)
+    ax.set_title(f"Retrieval effectiveness on FiQA ({split} split)")
+    ax.legend(frameon=False, ncol=min(len(models), 3))
+    fig.tight_layout()
+    fig.savefig(PLOTS_DIR / f"metrics_{split}.png", dpi=200)
+
+
+def plot_latency(split: str = "test"):
+    files = sorted(RESULTS_DIR.glob(f"latency_*_{split}.json"))
+    stats = [json.loads(f.read_text()) for f in files]
+    if not stats:
+        return
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.bar([s["model"] for s in stats], [s["latency_ms_median"] for s in stats])
+    ax.set_ylabel("median latency per query (ms)")
+    ax.set_title(f"Retrieval latency ({split} split, same machine)")
+    fig.tight_layout()
+    fig.savefig(PLOTS_DIR / f"latency_{split}.png", dpi=200)
+
+
+if __name__ == "__main__":
+    plot_metrics()
+    plot_latency()
+    print(f"plots written to {PLOTS_DIR}")
