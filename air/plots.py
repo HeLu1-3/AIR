@@ -1,10 +1,11 @@
 """Bar charts of effectiveness metrics and median latency per model.
 
 Usage:
-    python -m air.plots
-Reads results/metrics_test.json and results/latency_*_test.json, writes PNGs to plots/.
+    python -m air.plots [--split dev|test]
+Reads results/metrics_<split>.json and results/latency_*_<split>.json, writes PNGs to plots/.
 """
 
+import argparse
 import json
 
 import matplotlib.pyplot as plt
@@ -46,6 +47,9 @@ def plot_latency(split: str = "test"):
 
 
 if __name__ == "__main__":
-    plot_metrics()
-    plot_latency()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--split", choices=["dev", "test"], default="test")
+    args = parser.parse_args()
+    plot_metrics(args.split)
+    plot_latency(args.split)
     print(f"plots written to {PLOTS_DIR}")

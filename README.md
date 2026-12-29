@@ -41,44 +41,50 @@ figures in [`plots/`](plots/). `data/`, `cache/` and `models/` are git-ignored.
 ## Experimental setup
 
 - **Splits:** fine-tuning uses only *train*, checkpoint selection uses *dev* (nDCG@10 after each epoch),
-  and all reported numbers come from a single pass over *test*.
+  and we reserve *test* for the final comparison.
 - **Retrieval:** each model indexes/encodes the full corpus once; every test query retrieves its top 100 documents.
 - **Metrics:** nDCG@10 (main), Recall@100, MRR@10, and per-query latency (median, p95; measured on one machine for all models).
 - **Fine-tuning:** MultipleNegativesRankingLoss with in-batch negatives, batch size 64, lr 2e-5, 3 epochs, no duplicate texts per batch.
 - **Fusion:** RRF with k = 60, no training.
 - **Seed:** 42.
 
-## Results
+## Results (dev)
 
-_TODO: main table + the most important plots, with interpretation._
+On the 500 dev queries, EmbeddingGemma scored 0.496 nDCG@10 and MiniLM scored 0.388.
+Adding BM25 reduced these scores to 0.390 and 0.369 respectively.
+The fine-tuned MiniLM comparison is still pending.
 
-![Effectiveness](plots/metrics_test.png)
-![Latency](plots/latency_test.png)
+![Effectiveness](plots/metrics_dev.png)
+![Latency](plots/latency_dev.png)
 
-All plots: [`plots/`](plots/) · full significance report: [`results/comparison_test.md`](results/comparison_test.md)
+All plots: [`plots/`](plots/) · full significance report: [`results/comparison_dev.md`](results/comparison_dev.md)
 
 ## Reproducing the results
 
 ```bash
-git clone <repo-url> && cd <repo>
+git clone https://github.com/HeLu1-3/AIR.git && cd AIR
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # EmbeddingGemma is gated: accept the license on its Hugging Face page, then
-huggingface-cli login
+hf auth login
 
 python -m air.data                         # downloads FiQA, prints dataset statistics
-python -m air.retrieve --model bm25
-python -m air.retrieve --model minilm
-python -m air.retrieve --model gemma
+python -m air.retrieve --model bm25 --split dev
+python -m air.retrieve --model minilm --split dev
+python -m air.retrieve --model gemma --split dev
+python -m air.hybrid --dense minilm --split dev --live
+python -m air.hybrid --dense gemma --split dev --live
+python -m air.evaluate --split dev --runs bm25 minilm hybrid-minilm gemma hybrid-gemma
+python -m air.plots --split dev
+
+# Fine-tuning and checkpoint comparison
 python -m air.finetune                     # trains on train, selects on dev
-python -m air.retrieve --model minilm-ft
-python -m air.hybrid --dense <RQ2 winner>  # e.g. minilm-ft
-python -m air.evaluate
-python -m air.plots
+python -m air.retrieve --model minilm-ft --split dev
+python -m air.evaluate --split dev --runs bm25 minilm hybrid-minilm gemma hybrid-gemma minilm-ft
 ```
 
-Tested on: _TODO (macOS version, Python version, hardware)._
+Validation runs used Python 3.12.8 on macOS 26.7.3 (Apple Silicon, 24 GB).
 
 ## Dataset
 
@@ -97,8 +103,5 @@ Hugging Face: [BeIR/fiqa](https://huggingface.co/datasets/BeIR/fiqa) and
 
 ## Generative AI statement
 
-_TODO: keep this up to date. Example of the level of detail expected:_
-
-- The initial repository scaffold (folder structure, README outline, first versions of the scripts in `air/`)
-  was generated with Claude (Anthropic) and then reviewed, tested and modified by the group.
-- _Add further uses here (debugging, plotting code, wording of the README, …)._
+Generative AI tools (Claude and ChatGPT/Codex) were used to assist with project setup, implementation, debugging, evaluation and documentation.
+All AI-assisted contributions were reviewed by the group, which takes full responsibility for the submitted work.

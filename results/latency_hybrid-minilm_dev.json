@@ -1,0 +1,9 @@
+{
+  "model": "hybrid-minilm",
+  "split": "dev",
+  "n_queries": 500,
+  "index_or_encode_seconds": 4.17,
+  "latency_ms_mean": 11.535,
+  "latency_ms_median": 11.434,
+  "latency_ms_p95": 15.394
+}

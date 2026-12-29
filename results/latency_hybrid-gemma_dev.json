@@ -1,0 +1,9 @@
+{
+  "model": "hybrid-gemma",
+  "split": "dev",
+  "n_queries": 500,
+  "index_or_encode_seconds": 5.96,
+  "latency_ms_mean": 19.576,
+  "latency_ms_median": 19.122,
+  "latency_ms_p95": 22.163
+}

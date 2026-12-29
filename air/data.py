@@ -29,7 +29,8 @@ def load_queries() -> dict[str, str]:
 def load_qrels(split: str) -> dict[str, dict[str, int]]:
     """Return {query_id: {doc_id: relevance}} for one split."""
     assert split in SPLITS, f"split must be one of {SPLITS}"
-    ds = load_dataset("BeIR/fiqa-qrels", split=split, cache_dir=DATA_DIR)
+    hf_split = "validation" if split == "dev" else split
+    ds = load_dataset("BeIR/fiqa-qrels", split=hf_split, cache_dir=DATA_DIR)
     qrels: dict[str, dict[str, int]] = defaultdict(dict)
     for r in ds:
         if int(r["score"]) > 0:

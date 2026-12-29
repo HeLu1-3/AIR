@@ -59,3 +59,23 @@ class DenseRetriever:
         top = torch.topk(scores, k)
         vals = top.values.cpu().numpy().astype(np.float64)
         return {self.doc_ids[i]: float(v) for i, v in zip(top.indices.cpu().tolist(), vals)}
+
+
+def reciprocal_rank_fusion(sparse: dict[str, float], dense: dict[str, float], k: int) -> dict[str, float]:
+    scores = {}
+    for ranking in (sparse, dense):
+        # Break score ties by document ID so saved and live rankings agree.
+        ordered = sorted(ranking, key=lambda doc: (-ranking[doc], doc))
+        for rank, doc_id in enumerate(ordered[:k], start=1):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1 / (60 + rank)
+    top = sorted(scores, key=scores.get, reverse=True)[:k]
+    return {doc_id: scores[doc_id] for doc_id in top}
+
+
+class HybridRetriever:
+    def __init__(self, sparse: BM25Retriever, dense: DenseRetriever):
+        self.sparse = sparse
+        self.dense = dense
+
+    def search(self, query: str, k: int) -> dict[str, float]:
+        return reciprocal_rank_fusion(self.sparse.search(query, k), self.dense.search(query, k), k)

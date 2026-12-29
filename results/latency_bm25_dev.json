@@ -1,0 +1,9 @@
+{
+  "model": "bm25",
+  "split": "dev",
+  "n_queries": 500,
+  "index_or_encode_seconds": 3.24,
+  "latency_ms_mean": 0.47,
+  "latency_ms_median": 0.466,
+  "latency_ms_p95": 0.676
+}

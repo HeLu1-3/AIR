@@ -19,7 +19,7 @@ from tqdm import tqdm
 
 from air.config import DENSE_MODELS, RESULTS_DIR, RUNS_DIR, TOP_K
 from air.data import load_corpus, load_split
-from air.retrievers import BM25Retriever, DenseRetriever
+from air.retrievers import BM25Retriever, DenseRetriever, HybridRetriever
 
 
 def main():
@@ -28,30 +28,38 @@ def main():
     p.add_argument("--split", default="test", choices=["dev", "test"])
     args = p.parse_args()
 
+    retrieve(args.model, args.split)
+
+
+def retrieve(model: str, split: str, *, hybrid: bool = False):
     corpus = load_corpus()
-    queries, _ = load_split(args.split)
+    queries, _ = load_split(split)
 
     t0 = time.perf_counter()
-    if args.model == "bm25":
+    if model == "bm25":
         retriever = BM25Retriever(corpus)
     else:
-        retriever = DenseRetriever(DENSE_MODELS[args.model], corpus, cache_name=args.model)
+        batch_size = 8 if model == "gemma" else 64
+        retriever = DenseRetriever(DENSE_MODELS[model], corpus, cache_name=model, batch_size=batch_size)
+        if hybrid:
+            retriever = HybridRetriever(BM25Retriever(corpus), retriever)
+            model = f"hybrid-{model}"
     index_time = time.perf_counter() - t0
 
     # Warm-up so model loading / first-call overhead doesn't count as latency.
     retriever.search(next(iter(queries.values())), TOP_K)
 
     run, latencies = {}, []
-    for qid, text in tqdm(queries.items(), desc=f"{args.model} [{args.split}]"):
+    for qid, text in tqdm(queries.items(), desc=f"{model} [{split}]"):
         t = time.perf_counter()
         run[qid] = retriever.search(text, TOP_K)
         latencies.append((time.perf_counter() - t) * 1000)
 
-    name = f"{args.model}_{args.split}"
-    Run(run, name=args.model).save(str(RUNS_DIR / f"{name}.trec"))
+    name = f"{model}_{split}"
+    Run(run, name=model).save(str(RUNS_DIR / f"{name}.trec"))
     lat = np.array(latencies)
     stats = {
-        "model": args.model, "split": args.split, "n_queries": len(lat),
+        "model": model, "split": split, "n_queries": len(lat),
         "index_or_encode_seconds": round(index_time, 2),
         "latency_ms_mean": round(float(lat.mean()), 3),
         "latency_ms_median": round(float(np.median(lat)), 3),
