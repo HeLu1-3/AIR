@@ -1,4 +1,5 @@
-"""RQ3: fuse BM25 with the best dense model using Reciprocal Rank Fusion (Cormack et al., 2009).
+"""
+RQ3: fuse BM25 with the best dense model using Reciprocal Rank Fusion (Cormack et al., 2009).
 
 Usage:
     python -m air.hybrid --dense minilm-ft      # pick the RQ2 winner

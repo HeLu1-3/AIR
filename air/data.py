@@ -1,4 +1,5 @@
-"""Load FiQA-2018 (BEIR) from Hugging Face.
+"""
+Load FiQA-2018 (BEIR) from Hugging Face.
 
 Splits (queries): train 5,500 / dev 500 / test 648. Corpus: 57,638 documents.
 Only the train split is used for fine-tuning, dev for model selection and the

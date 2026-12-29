@@ -1,4 +1,5 @@
-"""Score all runs and test whether differences are significant (per-query, paired).
+"""
+Score all runs and test whether differences are significant (per-query, paired).
 
 Usage:
     python -m air.evaluate                       # all runs in runs/ for the test split

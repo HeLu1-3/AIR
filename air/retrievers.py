@@ -1,4 +1,5 @@
-"""BM25 (sparse) and bi-encoder (dense) retrievers with a common interface.
+"""
+BM25 (sparse) and bi-encoder (dense) retrievers with a common interface.
 
 Each retriever indexes the corpus once, then `search(query, k)` returns
 {doc_id: score} for the top-k documents of a single query. Searching one query

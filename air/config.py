@@ -14,7 +14,7 @@ PLOTS_DIR = ROOT / "plots"        # generated figures (committed)
 # Short names used on the command line -> Hugging Face model ids / local paths
 DENSE_MODELS = {
     "minilm": "sentence-transformers/all-MiniLM-L6-v2",
-    "minilm-ft": str(MODELS_DIR / "minilm-fiqa"),
+    "minilm-ft": str(MODELS_DIR / "minilm-bs128-lr2e-5"),  # best of the sweep on dev
     "gemma": "google/embeddinggemma-300m",
 }
 

@@ -44,15 +44,32 @@ figures in [`plots/`](plots/). `data/`, `cache/` and `models/` are git-ignored.
   and we reserve *test* for the final comparison.
 - **Retrieval:** each model indexes/encodes the full corpus once; every test query retrieves its top 100 documents.
 - **Metrics:** nDCG@10 (main), Recall@100, MRR@10, and per-query latency (median, p95; measured on one machine for all models).
-- **Fine-tuning:** MultipleNegativesRankingLoss with in-batch negatives, batch size 64, lr 2e-5, 3 epochs, no duplicate texts per batch.
+- **Fine-tuning:** MultipleNegativesRankingLoss with in-batch negatives, batch size 128, lr 2e-5, 3 epochs, no duplicate texts per batch.
+  Batch size (64, 128) and learning rate (2e-5, 5e-5, 1e-4) were chosen by nDCG@10 on *dev*.
 - **Fusion:** RRF with k = 60, no training.
 - **Seed:** 42.
 
 ## Results (dev)
 
-On the 500 dev queries, EmbeddingGemma scored 0.496 nDCG@10 and MiniLM scored 0.388.
-Adding BM25 reduced these scores to 0.390 and 0.369 respectively.
-The fine-tuned MiniLM comparison is still pending.
+| Model | nDCG@10 | Recall@100 | MRR@10 |
+|---|---|---|---|
+| BM25 | 0.259 | 0.549 | 0.316 |
+| MiniLM | 0.388 | 0.720 | 0.453 |
+| BM25 + MiniLM | 0.369 | 0.713 | 0.443 |
+| MiniLM fine-tuned | 0.415 | 0.735 | 0.484 |
+| BM25 + MiniLM fine-tuned | 0.387 | 0.721 | 0.458 |
+| **EmbeddingGemma** | **0.496** | **0.812** | **0.569** |
+| BM25 + EmbeddingGemma | 0.390 | 0.776 | 0.470 |
+
+Preliminary findings on the 500 dev queries (paired t-test, p < 0.05):
+
+- **RQ1:** every dense model significantly outperforms BM25 on all three metrics.
+- **RQ2:** fine-tuning significantly improves MiniLM in nDCG@10 (0.388 to 0.415) and MRR@10, but not in Recall@100.
+  EmbeddingGemma remains significantly better on all three metrics.
+- **RQ3:** fusing BM25 with a dense model lowers all three metrics compared with that dense model alone.
+
+The fine-tuned MiniLM was also selected on dev, so its dev scores are slightly optimistic; *test* decides.
+Its latency is not in the plot yet because it has to be measured on the same machine as the other models.
 
 ![Effectiveness](plots/metrics_dev.png)
 ![Latency](plots/latency_dev.png)
@@ -81,7 +98,9 @@ python -m air.plots --split dev
 # Fine-tuning and checkpoint comparison
 python -m air.finetune                     # trains on train, selects on dev
 python -m air.retrieve --model minilm-ft --split dev
-python -m air.evaluate --split dev --runs bm25 minilm hybrid-minilm gemma hybrid-gemma minilm-ft
+python -m air.hybrid --dense minilm-ft --split dev --live
+python -m air.evaluate --split dev --runs bm25 minilm hybrid-minilm minilm-ft hybrid-minilm-ft gemma hybrid-gemma
+python -m air.plots --split dev
 ```
 
 Validation runs used Python 3.12.8 on macOS 26.7.3 (Apple Silicon, 24 GB).
