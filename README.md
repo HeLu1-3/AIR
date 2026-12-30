@@ -3,7 +3,9 @@
 **Advanced Information Retrieval 2026 — Group 05**
 Lukas Herk · Samuel Ringl · Felix Walter
 
-> _TODO (final): 2–3 sentence summary of the finished project and its main finding._
+> Fine-tuning a small embedding model (MiniLM) on financial questions makes it significantly better (nDCG@10 0.369 to 0.400),
+> but a larger general-purpose model (EmbeddingGemma-300M, 0.474) still beats it, at about twice the time per query.
+> Both clearly outperform BM25 (0.251), and combining BM25 with a dense model did not improve on the dense model alone.
 
 We compare sparse retrieval (BM25), a small dense model (all-MiniLM-L6-v2, before and after
 fine-tuning on FiQA) and a larger general-purpose embedder (EmbeddingGemma-300M) on financial
@@ -17,9 +19,15 @@ Fusion improves results further.
 
 ## Deviations from the design document
 
-_TODO: list every change (models, metrics, statistical test, hardware, …) and why._
+Research questions, dataset, models, metrics and loss are as planned. What we changed or specified later:
 
-- Statistical test: paired Student's t-test over per-query scores (ranx), p < 0.05. _(Design document left the test unnamed.)_
+- **Statistical test:** paired Student's t-test over per-query scores (ranx), p < 0.05. The design document left the test unnamed.
+- **Hyperparameter search:** the design document did not plan one. We compared two batch sizes and three learning rates on
+  *dev*, because the first training run improved MiniLM only slightly (nDCG@10 on dev 0.388 to 0.407; selected setting: 0.415).
+- **Hybrid:** planned only for BM25 and the better dense model from RQ2 (EmbeddingGemma). We evaluated it for all three dense
+  models, to see whether the effect depends on the strength of the dense model.
+- **Hardware:** the MacBook Air was planned for evaluation. The final *test* runs and the latency comparison were done on the
+  MacBook Pro used for training, because all models had to be measured on one machine.
 
 ## Project structure
 
@@ -30,6 +38,7 @@ _TODO: list every change (models, metrics, statistical test, hardware, …) and 
 | Retrieval + latency measurement | [`air/retrieve.py`](air/retrieve.py) |
 | Fine-tuning MiniLM (MNRL, dev-based model selection) | [`air/finetune.py`](air/finetune.py) |
 | Hybrid retrieval (RRF) | [`air/hybrid.py`](air/hybrid.py) |
+| Latency comparison of all models in one session | [`air/latency.py`](air/latency.py) |
 | Evaluation + significance tests | [`air/evaluate.py`](air/evaluate.py) |
 | Plot generation | [`air/plots.py`](air/plots.py) |
 | Exploration / error analysis | [`notebooks/`](notebooks/) |
@@ -49,7 +58,38 @@ figures in [`plots/`](plots/). `data/`, `cache/` and `models/` are git-ignored.
 - **Fusion:** RRF with k = 60, no training.
 - **Seed:** 42.
 
-## Results (dev)
+## Results
+
+Final results on the 648 *test* questions, which were not used for training or for choosing any setting:
+
+| Model | nDCG@10 | Recall@100 | MRR@10 | Latency (ms) |
+|---|---|---|---|---|
+| BM25 | 0.251 | 0.559 | 0.307 | 0.5 |
+| MiniLM | 0.369 | 0.706 | 0.445 | 7.2 |
+| BM25 + MiniLM | 0.361 | 0.705 | 0.434 | 8.1 |
+| MiniLM fine-tuned | 0.400 | 0.734 | 0.475 | 7.5 |
+| BM25 + MiniLM fine-tuned | 0.374 | 0.728 | 0.447 | 8.2 |
+| **EmbeddingGemma** | **0.474** | **0.796** | **0.547** | 14.8 |
+| BM25 + EmbeddingGemma | 0.388 | 0.761 | 0.461 | 15.4 |
+
+- **RQ1: yes.** MiniLM significantly outperforms BM25 on all three metrics, even without fine-tuning.
+- **RQ2: no.** Fine-tuning significantly improves MiniLM on all three metrics (nDCG@10 0.369 to 0.400), which closes 30%
+  of the gap, but EmbeddingGemma stays significantly ahead (0.474). In return, the fine-tuned MiniLM is about twice as fast.
+- **RQ3: no.** Fusing BM25 with a dense model never beats that dense model alone. In nDCG@10 the drop is significant for
+  the fine-tuned MiniLM and EmbeddingGemma, but not for the original MiniLM.
+
+Significance: paired t-test, p < 0.05. Latency is the median time per query on an Apple M2 Pro, all models measured in one
+session on the dev questions ([`results/latency_comparison.json`](results/latency_comparison.json)). The latency plot shows a
+single pass over the test questions, so its values differ slightly.
+
+![Effectiveness](plots/metrics_test.png)
+![Latency](plots/latency_test.png)
+
+Walkthrough of all experiments: [`notebooks/results.ipynb`](notebooks/results.ipynb) · error analysis:
+[`notebooks/error_analysis.ipynb`](notebooks/error_analysis.ipynb) · all plots: [`plots/`](plots/) · full significance
+report: [`results/comparison_test.md`](results/comparison_test.md)
+
+### Dev results (used for choosing settings)
 
 | Model | nDCG@10 | Recall@100 | MRR@10 |
 |---|---|---|---|
@@ -61,20 +101,7 @@ figures in [`plots/`](plots/). `data/`, `cache/` and `models/` are git-ignored.
 | **EmbeddingGemma** | **0.496** | **0.812** | **0.569** |
 | BM25 + EmbeddingGemma | 0.390 | 0.776 | 0.470 |
 
-Preliminary findings on the 500 dev queries (paired t-test, p < 0.05):
-
-- **RQ1:** every dense model significantly outperforms BM25 on all three metrics.
-- **RQ2:** fine-tuning significantly improves MiniLM in nDCG@10 (0.388 to 0.415) and MRR@10, but not in Recall@100.
-  EmbeddingGemma remains significantly better on all three metrics.
-- **RQ3:** fusing BM25 with a dense model lowers all three metrics compared with that dense model alone.
-
-The fine-tuned MiniLM was also selected on dev, so its dev scores are slightly optimistic; *test* decides.
-Its latency is not in the plot yet because it has to be measured on the same machine as the other models.
-
-![Effectiveness](plots/metrics_dev.png)
-![Latency](plots/latency_dev.png)
-
-All plots: [`plots/`](plots/) · full significance report: [`results/comparison_dev.md`](results/comparison_dev.md)
+The answers to RQ1 to RQ3 are the same on dev; only the Recall@100 gain from fine-tuning is not significant there. Report: [`results/comparison_dev.md`](results/comparison_dev.md)
 
 ## Reproducing the results
 
@@ -101,9 +128,19 @@ python -m air.retrieve --model minilm-ft --split dev
 python -m air.hybrid --dense minilm-ft --split dev --live
 python -m air.evaluate --split dev --runs bm25 minilm hybrid-minilm minilm-ft hybrid-minilm-ft gemma hybrid-gemma
 python -m air.plots --split dev
+python -m air.latency                      # latency of all models in one session
+
+# Final results on test (after all settings are fixed)
+for m in bm25 minilm minilm-ft gemma; do python -m air.retrieve --model $m --split test; done
+for m in minilm minilm-ft gemma; do python -m air.hybrid --dense $m --split test --live; done
+python -m air.evaluate --split test --runs bm25 minilm hybrid-minilm minilm-ft hybrid-minilm-ft gemma hybrid-gemma
+python -m air.plots --split test
 ```
 
-Validation runs used Python 3.12.8 on macOS 26.7.3 (Apple Silicon, 24 GB).
+Tested on:
+
+- *dev* runs of BM25, MiniLM, EmbeddingGemma and their hybrids: Python 3.12.8, macOS 26.7.3 (Apple Silicon, 24 GB)
+- fine-tuning, all runs of the fine-tuned model, all *test* runs and the latency comparison: Python 3.12.10, macOS 26.5.1 (Apple M2 Pro, 32 GB)
 
 ## Dataset
 
@@ -114,7 +151,7 @@ Hugging Face: [BeIR/fiqa](https://huggingface.co/datasets/BeIR/fiqa) and
 
 ## External code, models and data
 
-- FiQA-2018 / BEIR — Thakur et al., *BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models*, NeurIPS Datasets & Benchmarks 2021. _TODO: check dataset license on the HF page._
+- FiQA-2018 / BEIR — Thakur et al., *BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models*, NeurIPS Datasets & Benchmarks 2021. License: CC BY-SA 4.0 according to the Hugging Face pages of [the dataset](https://huggingface.co/datasets/BeIR/fiqa) and [the relevance judgments](https://huggingface.co/datasets/BeIR/fiqa-qrels).
 - [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (Apache 2.0)
 - [EmbeddingGemma-300M](https://huggingface.co/google/embeddinggemma-300m) (Gemma Terms of Use)
 - [sentence-transformers](https://github.com/UKPLab/sentence-transformers), [bm25s](https://github.com/xhluca/bm25s), [ranx](https://github.com/AmenRa/ranx)

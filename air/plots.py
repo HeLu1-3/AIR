@@ -39,8 +39,11 @@ def plot_latency(split: str = "test"):
     if not stats:
         return
     fig, ax = plt.subplots(figsize=(7, 4))
-    ax.bar([s["model"] for s in stats], [s["latency_ms_median"] for s in stats])
-    ax.set_ylabel("median latency per query (ms)")
+    stats.sort(key=lambda s: s["latency_ms_median"], reverse=True)   # fastest model on top
+    bars = ax.barh([s["model"] for s in stats], [s["latency_ms_median"] for s in stats])
+    ax.bar_label(bars, fmt="%.1f", padding=3)
+    ax.margins(x=0.1)
+    ax.set_xlabel("median latency per query (ms)")
     ax.set_title(f"Retrieval latency ({split} split, same machine)")
     fig.tight_layout()
     fig.savefig(PLOTS_DIR / f"latency_{split}.png", dpi=200)
